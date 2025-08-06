@@ -3,181 +3,314 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>インタラクティブ・ログ設定ガイド</title>
+    <title>統合設定インタラクティブガイド</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
     <!-- Chosen Palette: Calm Harmony -->
-    <!-- Application Structure Plan: 左側に設定パネル、右側にシミュレーション結果と解説を配置するダッシュボード構造を採用。ユーザーが設定を変更すると、その結果が即座に右側のログ出力に反映される「原因と結果」を直接体験できる設計。この対話的なアプローチは、静的なテキストを読むよりも、技術的な概念の理解を格段に深めるため選択した。 -->
-    <!-- Visualization & Content Choices: 報告書の各設定項目を、HTMLの対話的なコントロール（ラジオボタン、トグルスイッチ）に変換。ログの出力は、色分けされたテキスト行がスクロールする「シミュレートされたコンソール」で表現。例えば「ログレベル」設定はラジオボタンに紐づき、選択に応じて表示されるログ行がフィルタリングされる。これにより、設定の持つ「フィルタリング効果」を視覚的に、かつ直接的に示すことができる。複雑なグラフは不要と判断し、すべての視覚表現をHTMLとTailwind CSSで構築。 -->
+    <!-- Application Structure Plan: 左側にカテゴリ別のナビゲーション、右側に選択されたカテゴリの設定内容と解説を表示する、スケーラブルなダッシュボード構造を採用。この設計は、ログ設定、AI設定、音声設定など、多岐にわたる設定項目を機能ごとに論理的に分類し、ユーザーが目的の情報に迅速にアクセスできるようにするために選択した。ファイル構造の可視化セクションを追加し、非エンジニアでも設定ファイルの物理的な位置を直感的に理解できるよう配慮した。 -->
+    <!-- Visualization & Content Choices: 報告書およびC#スクリプトから抽出した全設定項目を、対話的なHTMLコントロール（トグル、ラジオボタン、テキスト入力）として実装。ファイル構造は、CSSでスタイリングされたネストリストを用いて視覚的なツリーとして表現。各設定項目には、その機能と影響を平易な言葉で解説するツールチップや説明文を付与。ログ設定の部分では、前回のシミュレーション機能を維持し、対話的な学習体験を継承。これにより、静的なドキュメントを読むだけでは得られない、設定の全体像と各項目の役割の深い理解を促す。 -->
     <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
     <style>
         body {
             font-family: 'Noto Sans JP', sans-serif;
-            background-color: #f8f9fa;
+            background-color: #f7fafc;
         }
-        .log-line {
-            padding: 4px 8px;
-            margin-bottom: 4px;
-            border-radius: 4px;
-            font-family: 'Menlo', 'Consolas', monospace;
-            font-size: 0.875rem;
-            display: flex;
-            align-items: center;
+        .nav-item.active {
+            background-color: #e2e8f0;
+            color: #2d3748;
+            font-weight: 700;
         }
-        .log-info { background-color: #e7f3ff; border-left: 4px solid #4a90e2; }
-        .log-warning { background-color: #fffbe6; border-left: 4px solid #f5a623; }
-        .log-error { background-color: #fff2f2; border-left: 4px solid #d0021b; }
-        .log-icon { margin-right: 8px; font-size: 1.1em; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .file-tree ul { padding-left: 1.5rem; }
+        .file-tree li { position: relative; list-style: none; margin: 0.25rem 0; }
+        .file-tree li::before {
+            content: '';
+            position: absolute;
+            top: 0.75rem;
+            left: -1rem;
+            width: 0.75rem;
+            height: 1px;
+            background: #cbd5e0;
+        }
+        .file-tree li:last-child::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: -1.5rem;
+            width: 1px;
+            height: 0.75rem;
+            background: #f7fafc;
+        }
+        .file-tree .folder::before { content: '📁'; margin-right: 0.5rem; }
+        .file-tree .file::before { content: '📄'; margin-right: 0.5rem; }
         .setting-card h3 {
             border-bottom: 2px solid #e2e8f0;
             padding-bottom: 0.5rem;
             margin-bottom: 1rem;
             font-weight: 700;
         }
-        .toggle-switch {
-            position: relative;
-            display: inline-block;
-            width: 50px;
-            height: 28px;
+        .log-line {
+            padding: 4px 8px; margin-bottom: 4px; border-radius: 4px;
+            font-family: 'Menlo', 'Consolas', monospace; font-size: 0.875rem;
         }
-        .toggle-switch input {
-            opacity: 0;
-            width: 0;
-            height: 0;
-        }
-        .slider {
-            position: absolute;
-            cursor: pointer;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background-color: #ccc;
-            transition: .4s;
-            border-radius: 28px;
-        }
-        .slider:before {
-            position: absolute;
-            content: "";
-            height: 20px;
-            width: 20px;
-            left: 4px;
-            bottom: 4px;
-            background-color: white;
-            transition: .4s;
-            border-radius: 50%;
-        }
-        input:checked + .slider {
-            background-color: #4a90e2;
-        }
-        input:checked + .slider:before {
-            transform: translateX(22px);
-        }
-        .disabled-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background-color: rgba(255, 255, 255, 0.7);
-            z-index: 10;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: bold;
-            color: #4a5568;
-            border-radius: 0.5rem;
-        }
+        .log-info { background-color: #e7f3ff; border-left: 4px solid #4a90e2; }
+        .log-warning { background-color: #fffbe6; border-left: 4px solid #f5a623; }
+        .log-error { background-color: #fff2f2; border-left: 4px solid #d0021b; }
+        .toggle-switch { position: relative; display: inline-block; width: 50px; height: 28px; }
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 28px; }
+        .slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: #4a90e2; }
+        input:checked + .slider:before { transform: translateX(22px); }
     </style>
 </head>
 <body class="text-gray-800">
 
-    <div class="container mx-auto p-4 md:p-8">
-        <header class="text-center mb-8">
-            <h1 class="text-3xl md:text-4xl font-bold text-gray-700">インタラクティブ・ログ設定ガイド</h1>
-            <p class="mt-2 text-gray-600">設定を実際に操作して、ログの仕組みを体験してみましょう。</p>
+    <div class="container mx-auto p-4 md:p-6">
+        <header class="text-center mb-6">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-700">統合設定インタラクティブガイド</h1>
+            <p class="mt-2 text-gray-600">アプリケーションの全設定を探索し、その役割を理解しましょう。</p>
         </header>
 
-        <div class="bg-white p-6 rounded-lg shadow-md mb-8">
-            <h2 class="text-2xl font-bold mb-3 text-gray-700">はじめに：ログファイルとは？</h2>
-            <p class="text-gray-600 leading-relaxed">
-                本ガイドは、アプリケーションにおける「ログ出力」設定の仕組みをご説明するものです。ログファイルとは、システムの「活動記録」であり、問題発生時の原因究明に不可欠な情報源となります。ここでは、設定の管理方法と、各設定がシステムの動作にどう影響するかを、シミュレーションを通じて学習します。
-            </p>
-        </div>
+        <div class="flex flex-col md:flex-row gap-6">
+            <!-- Navigation Sidebar -->
+            <aside class="w-full md:w-1/4 lg:w-1/5">
+                <nav class="bg-white p-4 rounded-lg shadow-md">
+                    <ul class="space-y-2" id="main-nav">
+                        <li><a href="#" class="nav-item flex items-center p-3 rounded-md transition-colors duration-200 hover:bg-gray-100 active" data-tab="tab-overview">🏠 概要</a></li>
+                        <li><a href="#" class="nav-item flex items-center p-3 rounded-md transition-colors duration-200 hover:bg-gray-100" data-tab="tab-ai">🤖 AI連携設定</a></li>
+                        <li><a href="#" class="nav-item flex items-center p-3 rounded-md transition-colors duration-200 hover:bg-gray-100" data-tab="tab-voice">🔊 音声合成設定</a></li>
+                        <li><a href="#" class="nav-item flex items-center p-3 rounded-md transition-colors duration-200 hover:bg-gray-100" data-tab="tab-platforms">📡 プラットフォーム設定</a></li>
+                        <li><a href="#" class="nav-item flex items-center p-3 rounded-md transition-colors duration-200 hover:bg-gray-100" data-tab="tab-developer">⚙️ 開発者向け設定</a></li>
+                    </ul>
+                </nav>
+            </aside>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            
-            <!-- Settings Panel -->
-            <div class="bg-white p-6 rounded-lg shadow-md">
-                <div class="setting-card">
-                    <h3 class="text-xl mb-4">⚙️ ログ出力設定 (DebugLogSettings.asset)</h3>
-                    
-                    <div class="mb-6" id="setting-loglevel">
-                        <label class="block font-bold mb-2"> (1) ログレベル (Log Level)</label>
-                        <div class="flex flex-col space-y-2">
-                            <label class="flex items-center"><input type="radio" name="logLevel" value="Info" class="mr-2" checked>Info (情報): 全ての記録</label>
-                            <label class="flex items-center"><input type="radio" name="logLevel" value="Warning" class="mr-2">Warning (警告): 注意が必要な記録以上</label>
-                            <label class="flex items-center"><input type="radio" name="logLevel" value="Error" class="mr-2">Error (エラー): 問題が発生した記録のみ</label>
+            <!-- Main Content -->
+            <main class="w-full md:w-3/4 lg:w-4/5">
+                <!-- Overview Tab -->
+                <div id="tab-overview" class="tab-content active space-y-6">
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-bold mb-3 text-gray-700">はじめに</h2>
+                        <p class="text-gray-600 leading-relaxed">
+                            本ガイドは、アプリケーションの全設定項目とその構成を網羅的に解説するものです。左のメニューからカテゴリを選択し、各設定がどのような役割を持つかをご確認ください。設定は「設定ファイル（ScriptableObject）」として管理されており、プログラムのコードを直接変更することなく、安全にアプリケーションの挙動を調整できます。
+                        </p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-bold mb-4 text-gray-700">設定ファイルの構成</h2>
+                        <p class="text-sm text-gray-500 mb-4">アプリケーションの設定は、以下のフォルダ構造で管理されています。各カテゴリの設定ファイル（.asset）が、対応するフォルダに格納されています。</p>
+                        <div class="bg-gray-100 p-4 rounded-lg file-tree">
+                            <ul>
+                                <li class="folder">LiveInteraction
+                                    <ul>
+                                        <li class="folder">Settings
+                                            <ul>
+                                                <li class="folder">ScriptableObject
+                                                    <ul>
+                                                        <li class="folder">AI
+                                                            <ul>
+                                                                <li class="file">AiManagerSettings.asset</li>
+                                                                <li class="file">ChatGptSettings.asset</li>
+                                                                <li class="file">GeminiSettings.asset</li>
+                                                            </ul>
+                                                        </li>
+                                                        <li class="folder">Dev
+                                                            <ul>
+                                                                <li class="file">DebugLogSettings.asset</li>
+                                                            </ul>
+                                                        </li>
+                                                        <li class="folder">TikTokLive
+                                                            <ul>
+                                                                <li class="file">TikTokLiveConnectorSettings.asset</li>
+                                                                <li class="file">InteractionSettings.asset</li>
+                                                            </ul>
+                                                        </li>
+                                                        <li class="folder">Voice
+                                                            <ul>
+                                                                <li class="file">VoiceSettings.asset</li>
+                                                            </ul>
+                                                        </li>
+                                                        <li class="folder">YouTubeLive
+                                                            <ul>
+                                                                <li class="file">YouTubeLiveSettings.asset</li>
+                                                            </ul>
+                                                        </li>
+                                                    </ul>
+                                                </li>
+                                            </ul>
+                                        </li>
+                                    </ul>
+                                </li>
+                            </ul>
                         </div>
-                    </div>
-
-                    <div class="mb-6" id="setting-logoutput">
-                        <label class="block font-bold mb-2">(2) ログの出力先 (Log Output)</label>
-                        <div class="flex flex-col space-y-2">
-                            <label class="flex items-center"><input type="radio" name="logOutput" value="Console" class="mr-2">Console (コンソール)</label>
-                            <label class="flex items-center"><input type="radio" name="logOutput" value="File" class="mr-2">File (ファイル)</label>
-                            <label class="flex items-center"><input type="radio" name="logOutput" value="Both" class="mr-2" checked>Both (両方)</label>
-                        </div>
-                    </div>
-
-                    <div class="mb-6 flex justify-between items-center" id="setting-enable-console">
-                        <label class="font-bold">(3) コンソールへの出力有効化</label>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="enableConsoleOutput" checked>
-                            <span class="slider"></span>
-                        </label>
-                    </div>
-
-                    <div class="flex justify-between items-center" id="setting-enable-file">
-                        <label class="font-bold">(4) ファイルへの出力有効化</label>
-                        <label class="toggle-switch">
-                            <input type="checkbox" id="enableFileOutput" checked>
-                            <span class="slider"></span>
-                        </label>
                     </div>
                 </div>
-            </div>
 
-            <!-- Simulation and Explanation -->
-            <div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                    <div id="console-output-container" class="relative">
-                        <div id="console-disabled-overlay" class="disabled-overlay hidden">無効</div>
-                        <div class="bg-gray-800 text-white p-4 rounded-lg shadow-inner h-64 overflow-y-auto">
-                            <h4 class="font-bold mb-2 text-gray-300 border-b border-gray-600 pb-1">コンソール出力</h4>
-                            <div id="console-log-view"></div>
+                <!-- AI Settings Tab -->
+                <div id="tab-ai" class="tab-content space-y-6">
+                    <div class="bg-white p-6 rounded-lg shadow-md setting-card">
+                        <h3>AI連携管理 (AiManagerSettings.asset)</h3>
+                        <div class="mb-4">
+                            <label class="block font-bold mb-2">使用するAIモデル</label>
+                            <select class="w-full p-2 border rounded-md">
+                                <option>ChatGpt</option>
+                                <option>Gemini</option>
+                            </select>
+                            <p class="text-sm text-gray-500 mt-1">コメントへの返答などに使用するAIモデルを選択します。</p>
                         </div>
                     </div>
-                    <div id="file-output-container" class="relative">
-                         <div id="file-disabled-overlay" class="disabled-overlay hidden">無効</div>
-                        <div class="bg-white p-4 rounded-lg shadow-inner h-64 overflow-y-auto border">
-                             <h4 class="font-bold mb-2 text-gray-600 border-b pb-1">ファイル出力 (log.txt)</h4>
-                             <div id="file-log-view"></div>
+                    <div class="bg-white p-6 rounded-lg shadow-md setting-card">
+                        <h3>ChatGPT設定 (ChatGptSettings.asset)</h3>
+                        <div class="mb-4">
+                            <label class="block font-bold mb-2">APIキー</label>
+                            <input type="password" value="xxxxxxxxxxxxxxxx" class="w-full p-2 border rounded-md">
+                            <p class="text-sm text-gray-500 mt-1">OpenAIから発行されたAPIキーを入力します。</p>
+                        </div>
+                    </div>
+                     <div class="bg-white p-6 rounded-lg shadow-md setting-card">
+                        <h3>Gemini設定 (GeminiSettings.asset)</h3>
+                        <div class="mb-4">
+                            <label class="block font-bold mb-2">APIキー</label>
+                            <input type="password" value="xxxxxxxxxxxxxxxx" class="w-full p-2 border rounded-md">
+                            <p class="text-sm text-gray-500 mt-1">Google AIから発行されたAPIキーを入力します。</p>
                         </div>
                     </div>
                 </div>
                 
-                <div class="bg-blue-50 border-l-4 border-blue-500 text-blue-800 p-4 rounded-lg shadow-md">
-                    <h3 class="font-bold text-lg mb-2">📖 設定の解説</h3>
-                    <div id="explanation-text"></div>
+                <!-- Voice Settings Tab -->
+                <div id="tab-voice" class="tab-content">
+                     <div class="bg-white p-6 rounded-lg shadow-md setting-card">
+                        <h3>音声合成設定 (VoiceSettings.asset)</h3>
+                        <div class="mb-4">
+                            <label class="block font-bold mb-2">使用する音声合成エンジン</label>
+                            <select class="w-full p-2 border rounded-md">
+                                <option>StyleBertVits2</option>
+                            </select>
+                            <p class="text-sm text-gray-500 mt-1">AIの返答などを読み上げるための音声合成エンジンを選択します。</p>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block font-bold mb-2">StyleBertVITS2 サーバーURL</label>
+                            <input type="text" value="http://127.0.0.1:5000" class="w-full p-2 border rounded-md">
+                            <p class="text-sm text-gray-500 mt-1">StyleBertVITS2のAPIサーバーが動作しているURLを指定します。</p>
+                        </div>
+                    </div>
                 </div>
-            </div>
+
+                <!-- Platforms Settings Tab -->
+                <div id="tab-platforms" class="tab-content space-y-6">
+                    <div class="bg-white p-6 rounded-lg shadow-md setting-card">
+                        <h3>YouTube Live設定 (YouTubeLiveSettings.asset)</h3>
+                        <div class="mb-4">
+                            <label class="block font-bold mb-2">チャンネルID</label>
+                            <input type="text" placeholder="UC..." class="w-full p-2 border rounded-md">
+                             <p class="text-sm text-gray-500 mt-1">コメントを取得したいYouTubeチャンネルのIDを入力します。</p>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <label class="font-bold">起動時に自動接続する</label>
+                            <label class="toggle-switch"><input type="checkbox"><span class="slider"></span></label>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md setting-card">
+                        <h3>TikTok Live設定 (TikTokLiveConnectorSettings.asset)</h3>
+                         <div class="mb-4">
+                            <label class="block font-bold mb-2">ホスト名 (ユーザー名)</label>
+                            <input type="text" placeholder="@username" class="w-full p-2 border rounded-md">
+                             <p class="text-sm text-gray-500 mt-1">コメントを取得したいTikTokユーザーのユーザー名（@から始まる）を入力します。</p>
+                        </div>
+                        <div class="flex justify-between items-center mb-4">
+                            <label class="font-bold">起動時に自動接続する</label>
+                            <label class="toggle-switch"><input type="checkbox"><span class="slider"></span></label>
+                        </div>
+                    </div>
+                     <div class="bg-white p-6 rounded-lg shadow-md setting-card">
+                        <h3>インタラクション設定 (InteractionSettings.asset)</h3>
+                        <div class="flex justify-between items-center mb-4">
+                            <label class="font-bold">インタラクションを有効にする</label>
+                            <label class="toggle-switch"><input type="checkbox" checked><span class="slider"></span></label>
+                        </div>
+                        <div class="mb-4">
+                            <label class="block font-bold mb-2">コマンドの接頭辞</label>
+                            <input type="text" value="!" class="w-full p-2 border rounded-md">
+                             <p class="text-sm text-gray-500 mt-1">コメントがコマンドであることを示すための接頭辞（例: !, /）を指定します。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Developer Settings Tab -->
+                <div id="tab-developer" class="tab-content">
+                    <div class="bg-white p-6 rounded-lg shadow-md setting-card">
+                        <h3>デバッグログ設定 (DebugLogSettings.asset)</h3>
+                        <p class="text-sm text-gray-500 mb-4">開発者向けのデバッグ情報（システムの内部的な動作記録）の出力方法を制御します。設定を変更して、下のシミュレーション結果がどう変わるかを確認してください。</p>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <div class="mb-4">
+                                    <label class="block font-bold mb-2">ログレベル</label>
+                                    <select id="logLevel" class="w-full p-2 border rounded-md">
+                                        <option value="Info">Info (全情報)</option>
+                                        <option value="Warning">Warning (警告以上)</option>
+                                        <option value="Error">Error (エラーのみ)</option>
+                                    </select>
+                                </div>
+                                <div class="mb-4">
+                                    <label class="block font-bold mb-2">ログの出力先</label>
+                                    <select id="logOutput" class="w-full p-2 border rounded-md">
+                                        <option value="Both">両方</option>
+                                        <option value="Console">コンソールのみ</option>
+                                        <option value="File">ファイルのみ</option>
+                                    </select>
+                                </div>
+                                <div class="flex justify-between items-center mb-4">
+                                    <label class="font-bold">コンソール出力</label>
+                                    <label class="toggle-switch"><input type="checkbox" id="enableConsoleOutput" checked><span class="slider"></span></label>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <label class="font-bold">ファイル出力</label>
+                                    <label class="toggle-switch"><input type="checkbox" id="enableFileOutput" checked><span class="slider"></span></label>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="bg-gray-800 text-white p-3 rounded-lg shadow-inner h-40 overflow-y-auto mb-4">
+                                    <h4 class="font-bold text-sm text-gray-300 border-b border-gray-600 pb-1 mb-2">コンソール出力</h4>
+                                    <div id="console-log-view"></div>
+                                </div>
+                                <div class="bg-white p-3 rounded-lg shadow-inner h-40 overflow-y-auto border">
+                                     <h4 class="font-bold text-sm text-gray-600 border-b pb-1 mb-2">ファイル出力 (log.txt)</h4>
+                                     <div id="file-log-view"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
         </div>
     </div>
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            const settings = {
+            // Tab navigation
+            const navItems = document.querySelectorAll('.nav-item');
+            const tabContents = document.querySelectorAll('.tab-content');
+
+            navItems.forEach(item => {
+                item.addEventListener('click', (e) => {
+                    e.preventDefault();
+
+                    navItems.forEach(i => i.classList.remove('active'));
+                    item.classList.add('active');
+
+                    tabContents.forEach(content => content.classList.remove('active'));
+                    const targetTab = document.getElementById(item.dataset.tab);
+                    if (targetTab) {
+                        targetTab.classList.add('active');
+                    }
+                });
+            });
+
+            // Debug Log Simulation Logic
+            const logSettings = {
                 logLevel: 'Info',
                 logOutput: 'Both',
                 enableConsole: true,
@@ -195,129 +328,51 @@
                 { level: 'Error', message: 'ファイル "data.csv" が見つかりません。' },
                 { level: 'Info', message: '処理Aが完了しました。' },
             ];
-
-            const explanations = {
-                logLevel: {
-                    Info: '<strong>Info (情報):</strong> システムの正常な動作（例：「処理を開始しました」）を含む、すべての記録を残します。最も詳細なレベルで、システムの動作確認やデバッグに役立ちます。',
-                    Warning: '<strong>Warning (警告):</strong> 問題になる可能性がある事象と、それより重要度が高い「エラー」を記録します。通常運用時に推奨されるレベルです。',
-                    Error: '<strong>Error (エラー):</strong> システムの正常な動作に支障をきたす、明確な問題のみを記録します。最も重要な情報に絞り込みたい場合に使用します。',
-                },
-                logOutput: {
-                    Console: '<strong>Console (コンソール):</strong> 開発者がリアルタイムで動作を確認する専門画面にのみ、ログを表示します。',
-                    File: '<strong>File (ファイル):</strong> PC内の指定されたテキストファイルにのみ、ログを書き出して保存します。後から調査する際に役立ちます。',
-                    Both: '<strong>Both (両方):</strong> 「コンソール」と「ファイル」の両方にログを記録します。リアルタイム確認と事後調査の両方に対応できます。',
-                },
-                enableConsole: '<strong>コンソールへの出力有効化:</strong> コンソールへの出力を全体的にON/OFFするためのマスタースイッチです。OFFにすると、他の設定に関わらずコンソールには何も表示されません。',
-                enableFile: '<strong>ファイルへの出力有効化:</strong> ファイルへの出力を全体的にON/OFFするためのマスタースイッチです。OFFにすると、他の設定に関わらずログはファイルに保存されません。',
-            };
-
+            
             const consoleLogView = document.getElementById('console-log-view');
             const fileLogView = document.getElementById('file-log-view');
-            const explanationText = document.getElementById('explanation-text');
-            
-            const consoleContainer = document.getElementById('console-output-container');
-            const fileContainer = document.getElementById('file-output-container');
-            const consoleDisabledOverlay = document.getElementById('console-disabled-overlay');
-            const fileDisabledOverlay = document.getElementById('file-disabled-overlay');
 
             function updateLogView() {
                 const levelHierarchy = { 'Error': 2, 'Warning': 1, 'Info': 0 };
-                const currentLevel = levelHierarchy[settings.logLevel];
+                const currentLevel = levelHierarchy[logSettings.logLevel];
 
                 const filteredLogs = logData.filter(log => levelHierarchy[log.level] >= currentLevel);
 
                 let logHtml = '';
                 filteredLogs.forEach(log => {
                     const iconMap = { Info: 'ℹ️', Warning: '⚠️', Error: '❌' };
-                    logHtml += `<div class="log-line log-${log.level.toLowerCase()}"><span class="log-icon">${iconMap[log.level]}</span><span>${log.message}</span></div>`;
+                    logHtml += `<div class="log-line log-${log.level.toLowerCase()}">${iconMap[log.level]} ${log.message}</div>`;
                 });
 
-                consoleLogView.innerHTML = '';
-                fileLogView.innerHTML = '';
+                consoleLogView.innerHTML = '...';
+                fileLogView.innerHTML = '...';
 
-                const showInConsole = settings.enableConsole && (settings.logOutput === 'Console' || settings.logOutput === 'Both');
-                const showInFile = settings.enableFile && (settings.logOutput === 'File' || settings.logOutput === 'Both');
+                const showInConsole = logSettings.enableConsole && (logSettings.logOutput === 'Console' || logSettings.logOutput === 'Both');
+                const showInFile = logSettings.enableFile && (logSettings.logOutput === 'File' || logSettings.logOutput === 'Both');
 
-                if (showInConsole) {
-                    consoleLogView.innerHTML = logHtml;
-                    consoleDisabledOverlay.classList.add('hidden');
-                } else {
-                    consoleDisabledOverlay.classList.remove('hidden');
-                }
-
-                if (showInFile) {
-                    fileLogView.innerHTML = logHtml;
-                    fileDisabledOverlay.classList.add('hidden');
-                } else {
-                    fileDisabledOverlay.classList.remove('hidden');
-                }
+                if (showInConsole) consoleLogView.innerHTML = logHtml;
+                if (showInFile) fileLogView.innerHTML = logHtml;
             }
-
-            function updateExplanation(key) {
-                let text = '';
-                if (key === 'logLevel' || key === 'logOutput') {
-                    text = explanations[key][settings[key]];
-                } else {
-                    text = explanations[key];
-                }
-                explanationText.innerHTML = text;
-            }
-
-            document.querySelectorAll('input[name="logLevel"]').forEach(radio => {
-                radio.addEventListener('change', (e) => {
-                    settings.logLevel = e.target.value;
-                    updateLogView();
-                    updateExplanation('logLevel');
-                });
+            
+            document.getElementById('logLevel').addEventListener('change', (e) => {
+                logSettings.logLevel = e.target.value;
+                updateLogView();
             });
-
-            document.querySelectorAll('input[name="logOutput"]').forEach(radio => {
-                radio.addEventListener('change', (e) => {
-                    settings.logOutput = e.target.value;
-                    updateLogView();
-                    updateExplanation('logOutput');
-                });
+            document.getElementById('logOutput').addEventListener('change', (e) => {
+                logSettings.logOutput = e.target.value;
+                updateLogView();
             });
-
             document.getElementById('enableConsoleOutput').addEventListener('change', (e) => {
-                settings.enableConsole = e.target.checked;
+                logSettings.enableConsole = e.target.checked;
                 updateLogView();
-                updateExplanation('enableConsole');
             });
-
             document.getElementById('enableFileOutput').addEventListener('change', (e) => {
-                settings.enableFile = e.target.checked;
+                logSettings.enableFile = e.target.checked;
                 updateLogView();
-                updateExplanation('enableFile');
-            });
-            
-            function highlightSetting(elementId) {
-                const element = document.getElementById(elementId);
-                if(element) {
-                    element.classList.add('bg-blue-100', 'p-4', 'rounded-lg', 'transition-all', 'duration-300');
-                    setTimeout(() => {
-                        element.classList.remove('bg-blue-100', 'p-4', 'rounded-lg');
-                    }, 1000);
-                }
-            }
-            
-            explanationText.addEventListener('mouseover', (e) => {
-                if(e.target.tagName === 'STRONG') {
-                    const text = e.target.textContent;
-                    if(text.includes('Info')) highlightSetting('setting-loglevel');
-                    if(text.includes('Warning')) highlightSetting('setting-loglevel');
-                    if(text.includes('Error')) highlightSetting('setting-loglevel');
-                    if(text.includes('Console')) highlightSetting('setting-logoutput');
-                    if(text.includes('File')) highlightSetting('setting-logoutput');
-                    if(text.includes('Both')) highlightSetting('setting-logoutput');
-                    if(text.includes('コンソールへの出力有効化')) highlightSetting('setting-enable-console');
-                    if(text.includes('ファイルへの出力有効化')) highlightSetting('setting-enable-file');
-                }
             });
 
-            // Initial setup
+            // Initial log view
             updateLogView();
-            updateExplanation('logLevel');
         });
     </script>
 </body>
