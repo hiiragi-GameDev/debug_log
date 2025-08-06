@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>インタラクティブ・ログ設定ガイド</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Harmony -->
+    <!-- Application Structure Plan: 左側に設定パネル、右側にシミュレーション結果と解説を配置するダッシュボード構造を採用。ユーザーが設定を変更すると、その結果が即座に右側のログ出力に反映される「原因と結果」を直接体験できる設計。この対話的なアプローチは、静的なテキストを読むよりも、技術的な概念の理解を格段に深めるため選択した。 -->
+    <!-- Visualization & Content Choices: 報告書の各設定項目を、HTMLの対話的なコントロール（ラジオボタン、トグルスイッチ）に変換。ログの出力は、色分けされたテキスト行がスクロールする「シミュレートされたコンソール」で表現。例えば「ログレベル」設定はラジオボタンに紐づき、選択に応じて表示されるログ行がフィルタリングされる。これにより、設定の持つ「フィルタリング効果」を視覚的に、かつ直接的に示すことができる。複雑なグラフは不要と判断し、すべての視覚表現をHTMLとTailwind CSSで構築。 -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f8f9fa;
+        }
+        .log-line {
+            padding: 4px 8px;
+            margin-bottom: 4px;
+            border-radius: 4px;
+            font-family: 'Menlo', 'Consolas', monospace;
+            font-size: 0.875rem;
+            display: flex;
+            align-items: center;
+        }
+        .log-info { background-color: #e7f3ff; border-left: 4px solid #4a90e2; }
+        .log-warning { background-color: #fffbe6; border-left: 4px solid #f5a623; }
+        .log-error { background-color: #fff2f2; border-left: 4px solid #d0021b; }
+        .log-icon { margin-right: 8px; font-size: 1.1em; }
+        .setting-card h3 {
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 0.5rem;
+            margin-bottom: 1rem;
+            font-weight: 700;
+        }
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 28px;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 28px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider {
+            background-color: #4a90e2;
+        }
+        input:checked + .slider:before {
+            transform: translateX(22px);
+        }
+        .disabled-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.7);
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #4a5568;
+            border-radius: 0.5rem;
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-700">インタラクティブ・ログ設定ガイド</h1>
+            <p class="mt-2 text-gray-600">設定を実際に操作して、ログの仕組みを体験してみましょう。</p>
+        </header>
+
+        <div class="bg-white p-6 rounded-lg shadow-md mb-8">
+            <h2 class="text-2xl font-bold mb-3 text-gray-700">はじめに：ログファイルとは？</h2>
+            <p class="text-gray-600 leading-relaxed">
+                本ガイドは、アプリケーションにおける「ログ出力」設定の仕組みをご説明するものです。ログファイルとは、システムの「活動記録」であり、問題発生時の原因究明に不可欠な情報源となります。ここでは、設定の管理方法と、各設定がシステムの動作にどう影響するかを、シミュレーションを通じて学習します。
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            
+            <!-- Settings Panel -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <div class="setting-card">
+                    <h3 class="text-xl mb-4">⚙️ ログ出力設定 (DebugLogSettings.asset)</h3>
+                    
+                    <div class="mb-6" id="setting-loglevel">
+                        <label class="block font-bold mb-2"> (1) ログレベル (Log Level)</label>
+                        <div class="flex flex-col space-y-2">
+                            <label class="flex items-center"><input type="radio" name="logLevel" value="Info" class="mr-2" checked>Info (情報): 全ての記録</label>
+                            <label class="flex items-center"><input type="radio" name="logLevel" value="Warning" class="mr-2">Warning (警告): 注意が必要な記録以上</label>
+                            <label class="flex items-center"><input type="radio" name="logLevel" value="Error" class="mr-2">Error (エラー): 問題が発生した記録のみ</label>
+                        </div>
+                    </div>
+
+                    <div class="mb-6" id="setting-logoutput">
+                        <label class="block font-bold mb-2">(2) ログの出力先 (Log Output)</label>
+                        <div class="flex flex-col space-y-2">
+                            <label class="flex items-center"><input type="radio" name="logOutput" value="Console" class="mr-2">Console (コンソール)</label>
+                            <label class="flex items-center"><input type="radio" name="logOutput" value="File" class="mr-2">File (ファイル)</label>
+                            <label class="flex items-center"><input type="radio" name="logOutput" value="Both" class="mr-2" checked>Both (両方)</label>
+                        </div>
+                    </div>
+
+                    <div class="mb-6 flex justify-between items-center" id="setting-enable-console">
+                        <label class="font-bold">(3) コンソールへの出力有効化</label>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="enableConsoleOutput" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="flex justify-between items-center" id="setting-enable-file">
+                        <label class="font-bold">(4) ファイルへの出力有効化</label>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="enableFileOutput" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Simulation and Explanation -->
+            <div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div id="console-output-container" class="relative">
+                        <div id="console-disabled-overlay" class="disabled-overlay hidden">無効</div>
+                        <div class="bg-gray-800 text-white p-4 rounded-lg shadow-inner h-64 overflow-y-auto">
+                            <h4 class="font-bold mb-2 text-gray-300 border-b border-gray-600 pb-1">コンソール出力</h4>
+                            <div id="console-log-view"></div>
+                        </div>
+                    </div>
+                    <div id="file-output-container" class="relative">
+                         <div id="file-disabled-overlay" class="disabled-overlay hidden">無効</div>
+                        <div class="bg-white p-4 rounded-lg shadow-inner h-64 overflow-y-auto border">
+                             <h4 class="font-bold mb-2 text-gray-600 border-b pb-1">ファイル出力 (log.txt)</h4>
+                             <div id="file-log-view"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-blue-50 border-l-4 border-blue-500 text-blue-800 p-4 rounded-lg shadow-md">
+                    <h3 class="font-bold text-lg mb-2">📖 設定の解説</h3>
+                    <div id="explanation-text"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const settings = {
+                logLevel: 'Info',
+                logOutput: 'Both',
+                enableConsole: true,
+                enableFile: true,
+            };
+
+            const logData = [
+                { level: 'Info', message: 'アプリケーションを起動しました。' },
+                { level: 'Info', message: 'ユーザー設定を読み込み中...' },
+                { level: 'Warning', message: '設定ファイル "config.old.json" は非推奨です。' },
+                { level: 'Info', message: 'ユーザー: guest としてログインしました。' },
+                { level: 'Error', message: 'データベースへの接続に失敗しました。' },
+                { level: 'Warning', message: 'ネットワーク接続が不安定です。' },
+                { level: 'Info', message: '処理Aを開始しました。' },
+                { level: 'Error', message: 'ファイル "data.csv" が見つかりません。' },
+                { level: 'Info', message: '処理Aが完了しました。' },
+            ];
+
+            const explanations = {
+                logLevel: {
+                    Info: '<strong>Info (情報):</strong> システムの正常な動作（例：「処理を開始しました」）を含む、すべての記録を残します。最も詳細なレベルで、システムの動作確認やデバッグに役立ちます。',
+                    Warning: '<strong>Warning (警告):</strong> 問題になる可能性がある事象と、それより重要度が高い「エラー」を記録します。通常運用時に推奨されるレベルです。',
+                    Error: '<strong>Error (エラー):</strong> システムの正常な動作に支障をきたす、明確な問題のみを記録します。最も重要な情報に絞り込みたい場合に使用します。',
+                },
+                logOutput: {
+                    Console: '<strong>Console (コンソール):</strong> 開発者がリアルタイムで動作を確認する専門画面にのみ、ログを表示します。',
+                    File: '<strong>File (ファイル):</strong> PC内の指定されたテキストファイルにのみ、ログを書き出して保存します。後から調査する際に役立ちます。',
+                    Both: '<strong>Both (両方):</strong> 「コンソール」と「ファイル」の両方にログを記録します。リアルタイム確認と事後調査の両方に対応できます。',
+                },
+                enableConsole: '<strong>コンソールへの出力有効化:</strong> コンソールへの出力を全体的にON/OFFするためのマスタースイッチです。OFFにすると、他の設定に関わらずコンソールには何も表示されません。',
+                enableFile: '<strong>ファイルへの出力有効化:</strong> ファイルへの出力を全体的にON/OFFするためのマスタースイッチです。OFFにすると、他の設定に関わらずログはファイルに保存されません。',
+            };
+
+            const consoleLogView = document.getElementById('console-log-view');
+            const fileLogView = document.getElementById('file-log-view');
+            const explanationText = document.getElementById('explanation-text');
+            
+            const consoleContainer = document.getElementById('console-output-container');
+            const fileContainer = document.getElementById('file-output-container');
+            const consoleDisabledOverlay = document.getElementById('console-disabled-overlay');
+            const fileDisabledOverlay = document.getElementById('file-disabled-overlay');
+
+            function updateLogView() {
+                const levelHierarchy = { 'Error': 2, 'Warning': 1, 'Info': 0 };
+                const currentLevel = levelHierarchy[settings.logLevel];
+
+                const filteredLogs = logData.filter(log => levelHierarchy[log.level] >= currentLevel);
+
+                let logHtml = '';
+                filteredLogs.forEach(log => {
+                    const iconMap = { Info: 'ℹ️', Warning: '⚠️', Error: '❌' };
+                    logHtml += `<div class="log-line log-${log.level.toLowerCase()}"><span class="log-icon">${iconMap[log.level]}</span><span>${log.message}</span></div>`;
+                });
+
+                consoleLogView.innerHTML = '';
+                fileLogView.innerHTML = '';
+
+                const showInConsole = settings.enableConsole && (settings.logOutput === 'Console' || settings.logOutput === 'Both');
+                const showInFile = settings.enableFile && (settings.logOutput === 'File' || settings.logOutput === 'Both');
+
+                if (showInConsole) {
+                    consoleLogView.innerHTML = logHtml;
+                    consoleDisabledOverlay.classList.add('hidden');
+                } else {
+                    consoleDisabledOverlay.classList.remove('hidden');
+                }
+
+                if (showInFile) {
+                    fileLogView.innerHTML = logHtml;
+                    fileDisabledOverlay.classList.add('hidden');
+                } else {
+                    fileDisabledOverlay.classList.remove('hidden');
+                }
+            }
+
+            function updateExplanation(key) {
+                let text = '';
+                if (key === 'logLevel' || key === 'logOutput') {
+                    text = explanations[key][settings[key]];
+                } else {
+                    text = explanations[key];
+                }
+                explanationText.innerHTML = text;
+            }
+
+            document.querySelectorAll('input[name="logLevel"]').forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    settings.logLevel = e.target.value;
+                    updateLogView();
+                    updateExplanation('logLevel');
+                });
+            });
+
+            document.querySelectorAll('input[name="logOutput"]').forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    settings.logOutput = e.target.value;
+                    updateLogView();
+                    updateExplanation('logOutput');
+                });
+            });
+
+            document.getElementById('enableConsoleOutput').addEventListener('change', (e) => {
+                settings.enableConsole = e.target.checked;
+                updateLogView();
+                updateExplanation('enableConsole');
+            });
+
+            document.getElementById('enableFileOutput').addEventListener('change', (e) => {
+                settings.enableFile = e.target.checked;
+                updateLogView();
+                updateExplanation('enableFile');
+            });
+            
+            function highlightSetting(elementId) {
+                const element = document.getElementById(elementId);
+                if(element) {
+                    element.classList.add('bg-blue-100', 'p-4', 'rounded-lg', 'transition-all', 'duration-300');
+                    setTimeout(() => {
+                        element.classList.remove('bg-blue-100', 'p-4', 'rounded-lg');
+                    }, 1000);
+                }
+            }
+            
+            explanationText.addEventListener('mouseover', (e) => {
+                if(e.target.tagName === 'STRONG') {
+                    const text = e.target.textContent;
+                    if(text.includes('Info')) highlightSetting('setting-loglevel');
+                    if(text.includes('Warning')) highlightSetting('setting-loglevel');
+                    if(text.includes('Error')) highlightSetting('setting-loglevel');
+                    if(text.includes('Console')) highlightSetting('setting-logoutput');
+                    if(text.includes('File')) highlightSetting('setting-logoutput');
+                    if(text.includes('Both')) highlightSetting('setting-logoutput');
+                    if(text.includes('コンソールへの出力有効化')) highlightSetting('setting-enable-console');
+                    if(text.includes('ファイルへの出力有効化')) highlightSetting('setting-enable-file');
+                }
+            });
+
+            // Initial setup
+            updateLogView();
+            updateExplanation('logLevel');
+        });
+    </script>
+</body>
+</html>
